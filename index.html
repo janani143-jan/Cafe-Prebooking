@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BrewSeat — Cafe Table & Food Pre-Booking Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-icon">☕</span>
+        <div>
+          <div class="brand-name">BrewSeat</div>
+          <div class="brand-sub">Roastery &amp; Work Cafe • Downtown</div>
+        </div>
+      </div>
+
+      <nav class="mode-switch" aria-label="Application View">
+        <button class="mode-btn active" data-mode="customer">Customer App</button>
+        <button class="mode-btn" data-mode="staff">
+          Staff &amp; Kitchen
+          <span class="badge-dot" id="staffAlertDot" hidden></span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== CUSTOMER VIEW ==================== -->
+  <main id="customerView" class="container">
+    <!-- Stepper + Lock Timer -->
+    <section class="booking-header">
+      <div class="stepper" id="stepper">
+        <button class="step active" data-step="1"><span class="step-num">1</span> Time &amp; Guests</button>
+        <button class="step" data-step="2"><span class="step-num">2</span> Pick Table</button>
+        <button class="step" data-step="3"><span class="step-num">3</span> Pre-Order Food</button>
+        <button class="step" data-step="4"><span class="step-num">4</span> QR Pass</button>
+      </div>
+
+      <div class="lock-banner" id="lockBanner" hidden>
+        <span class="lock-pulse"></span>
+        <span>Table <strong id="lockedTableName">-</strong> locked for <strong id="lockCountdown">07:00</strong></span>
+      </div>
+    </section>
+
+    <!-- STEP 1: Date, Time Slot & Party Size -->
+    <section class="panel active" id="step1">
+      <div class="panel-grid">
+        <div class="card">
+          <h2>When are you visiting?</h2>
+          <p class="muted">Select your arrival slot and stay duration, just like picking a movie showtime.</p>
+
+          <div class="form-row">
+            <label class="field">
+              <span>Date</span>
+              <input type="date" id="bookingDate" />
+            </label>
+            <label class="field">
+              <span>Guests</span>
+              <select id="guestCount">
+                <option value="1">1 Guest (Solo)</option>
+                <option value="2" selected>2 Guests</option>
+                <option value="4">4 Guests</option>
+                <option value="6">6 Guests (Group)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Stay Duration</span>
+              <select id="stayDuration">
+                <option value="60">60 mins (Quick Coffee)</option>
+                <option value="90" selected>90 mins (Standard)</option>
+                <option value="120">120 mins (Work / Study)</option>
+              </select>
+            </label>
+          </div>
+
+          <h3>Available Arrival Slots</h3>
+          <div class="slot-grid" id="slotGrid"></div>
+
+          <div class="actions-end">
+            <button class="btn primary" id="toStep2Btn">Choose Your Table →</button>
+          </div>
+        </div>
+
+        <aside class="card info-card">
+          <h3>Cafe Highlights</h3>
+          <ul class="perk-list">
+            <li><strong>⚡ 300 Mbps Fiber Wi-Fi</strong> — Dedicated Quiet Work Zone</li>
+            <li><strong>🔌 Power Outlets</strong> — At all Window &amp; Work tables</li>
+            <li><strong>☕ Fresh-On-Arrival</strong> — Baristas start your espresso when you tap <em>"I'm 10 mins away"</em></li>
+            <li><strong>⏱️ 15-Min Grace Period</strong> — Tables held for 15 mins past slot start</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- STEP 2: Interactive Visual Floor Map -->
+    <section class="panel" id="step2">
+      <div class="panel-grid map-layout">
+        <div class="card">
+          <div class="map-header">
+            <div>
+              <h2>Select Your Table</h2>
+              <p class="muted" id="mapSlotSummary">Loading slot...</p>
+            </div>
+            <div class="legend">
+              <span class="leg-item"><i class="dot avail"></i> Available</span>
+              <span class="leg-item"><i class="dot booked"></i> Booked</span>
+              <span class="leg-item"><i class="dot selected"></i> Selected</span>
+            </div>
+          </div>
+
+          <!-- Visual 2D Floor Plan -->
+          <div class="floor-plan" id="floorPlan">
+            <div class="zone-label window-zone">☀️ Window &amp; Street View (Power Outlets)</div>
+            <div class="zone-label work-zone">💻 Quiet Work Zone (Outlets + Fast Wi-Fi)</div>
+            <div class="zone-label patio-zone">🌿 Outdoor Patio (Pet-Friendly)</div>
+            <div class="coffee-bar">☕ Espresso Bar &amp; Pickup Counter</div>
+            <!-- Tables injected by JS -->
+          </div>
+        </div>
+
+        <aside class="card summary-card">
+          <h3>Table Details</h3>
+          <div id="tableDetailBox" class="empty-state">
+            Click any available table on the floor map to inspect seats, amenities, and lock it for 7 minutes.
+          </div>
+          <div class="actions-stack">
+            <button class="btn primary" id="toStep3Btn" disabled>Pre-Order Food &amp; Coffee →</button>
+            <button class="btn ghost" data-goto="1">← Change Time Slot</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- STEP 3: Pre-Order Food & Drinks -->
+    <section class="panel" id="step3">
+      <div class="panel-grid map-layout">
+        <div class="card">
+          <div class="menu-header">
+            <div>
+              <h2>Pre-Order Food &amp; Coffee</h2>
+              <p class="muted">Customize your drinks &amp; meals. Skip the counter line when you arrive.</p>
+            </div>
+            <div class="category-tabs" id="categoryTabs"></div>
+          </div>
+
+          <div class="menu-grid" id="menuGrid"></div>
+        </div>
+
+        <aside class="card summary-card">
+          <h3>Your Pre-Order Cart</h3>
+          <div class="cart-meta" id="cartMeta"></div>
+
+          <div id="cartItems" class="cart-items"></div>
+
+          <div class="prep-trigger-box">
+            <label class="prep-label">When should we prepare your order?</label>
+            <label class="radio-card">
+              <input type="radio" name="prepMode" value="on_arrival" checked />
+              <div>
+                <strong>When I tap "I'm 10 mins away" or Check In</strong>
+                <small>Recommended — keeps espresso &amp; food hot</small>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="prepMode" value="exact_time" />
+              <div>
+                <strong>Ready at my exact booking time</strong>
+                <small>Best for grab-and-go or tight schedules</small>
+              </div>
+            </label>
+          </div>
+
+          <div class="payment-mode-box">
+            <label class="prep-label">Payment Option</label>
+            <select id="paymentOption">
+              <option value="full">Pay Full Amount Now (Fastest Check-In)</option>
+              <option value="deposit">Pay ₹150 Table Deposit Now (Balance at Cafe)</option>
+            </select>
+          </div>
+
+          <div class="totals" id="cartTotals"></div>
+
+          <div class="actions-stack">
+            <button class="btn primary" id="confirmBookingBtn">Confirm &amp; Get QR Pass</button>
+            <button class="btn ghost" data-goto="2">← Change Table</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- STEP 4: Digital QR Pass -->
+    <section class="panel" id="step4">
+      <div class="pass-wrapper">
+        <div class="ticket-card" id="ticketCard">
+          <div class="ticket-top">
+            <span class="ticket-badge">CONFIRMED PRE-BOOKING</span>
+            <h2 id="ticketCode">#BS-4821</h2>
+            <p id="ticketSlotInfo">Today • 11:00 AM (90 mins) • Table W2</p>
+          </div>
+
+          <div class="ticket-qr-area">
+            <canvas id="qrCanvas" width="160" height="160" aria-label="Booking QR Code"></canvas>
+            <p class="muted">Show this QR code to the host or scan at the pickup counter</p>
+          </div>
+
+          <div class="ticket-details" id="ticketDetails"></div>
+
+          <div class="ticket-actions">
+            <button class="btn accent" id="onMyWayBtn">🚶 I'm 10 Mins Away (Start Coffee)</button>
+            <button class="btn ghost" id="resendQrBtn" hidden>📩 Resend QR via Email / SMS</button>
+            <button class="btn ghost" id="newBookingBtn">Make Another Booking</button>
+          </div>
+          <p class="live-status-msg" id="customerLiveStatus"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== STAFF & KITCHEN VIEW ==================== -->
+  <main id="staffView" class="container" hidden>
+    <div class="staff-grid">
+      <!-- Host Front-of-House -->
+      <section class="card">
+        <div class="staff-header">
+          <div>
+            <h2>Host Desk — Live Reservations</h2>
+            <p class="muted">Check in arriving guests via QR or release no-shows.</p>
+          </div>
+        </div>
+        <div id="hostBookingsList" class="staff-list"></div>
+      </section>
+
+      <!-- Barista & Kitchen Display -->
+      <section class="card">
+        <div class="staff-header">
+          <div>
+            <h2>Barista &amp; Kitchen Queue (KDS)</h2>
+            <p class="muted">Orders auto-highlight when guests tap "I'm 10 mins away" or check in.</p>
+          </div>
+        </div>
+        <div id="kitchenQueueList" class="staff-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ==================== CUSTOMIZATION MODAL ==================== -->
+  <div class="modal-backdrop" id="customModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalItemTitle">
+      <div class="modal-head">
+        <h3 id="modalItemTitle">Customize Item</h3>
+        <button class="icon-btn" id="closeModalBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot">
+        <button class="btn ghost" id="cancelModalBtn">Cancel</button>
+        <button class="btn primary" id="addCustomItemBtn">Add to Pre-Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAYMENT MODAL ==================== -->
+  <div class="modal-backdrop" id="paymentModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
+      <div class="modal-head">
+        <h3 id="payModalTitle">💳 Secure Checkout</h3>
+        <button class="icon-btn" id="closePayModalBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="paymentForm" class="modal-body">
+        <div class="cart-meta" id="payAmountSummary" style="margin-bottom:4px;"></div>
+
+        <div>
+          <span class="prep-label">Select Payment Gateway</span>
+          <div class="gateway-grid">
+            <button type="button" class="gateway-btn active" data-gw="Razorpay">
+              <strong>Razorpay</strong>
+              <small>UPI • Cards • NetBanking</small>
+            </button>
+            <button type="button" class="gateway-btn" data-gw="Stripe">
+              <strong>Stripe</strong>
+              <small>Credit / Debit Card</small>
+            </button>
+          </div>
+        </div>
+
+        <label>Email for QR Pass
+          <input type="email" id="payEmail" placeholder="you@example.com" />
+        </label>
+        <label>Phone / WhatsApp for SMS Pass
+          <input type="tel" id="payPhone" placeholder="+91 98765 43210" />
+        </label>
+        <div class="error-text" id="payError" hidden></div>
+
+        <div class="modal-foot" style="margin-top:8px;">
+          <button type="button" class="btn ghost" id="cancelPayBtn">Cancel</button>
+          <button type="submit" class="btn primary" id="submitPayBtn">Pay Now</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
