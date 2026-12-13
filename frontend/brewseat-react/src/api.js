@@ -1,31 +1,34 @@
 const API_BASE = 'http://localhost:5000/api';
 
-export async function checkHealth() {
-  const res = await fetch(`${API_BASE}/health`);
-  if (!res.ok) throw new Error('Backend health check failed');
-  return res.json();
-}
-
-export async function fetchItems() {
-  const res = await fetch(`${API_BASE}/items`);
-  if (!res.ok) throw new Error('Failed to fetch items');
-  return res.json();
-}
-
-export async function createItem(payload) {
-  const res = await fetch(`${API_BASE}/items`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+async function request(path, options = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    ...options,
   });
-  if (!res.ok) throw new Error('Failed to create item');
-  return res.json();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
 }
 
-export async function deleteItem(id) {
-  const res = await fetch(`${API_BASE}/items/${id}`, {
-    method: 'DELETE',
-  });
-  if (!res.ok) throw new Error('Failed to delete item');
-  return res.json();
-}
+export const checkHealth = () => request('/health');
+export const fetchItems = () => request('/items');
+export const createItem = (payload) =>
+  request('/items', { method: 'POST', body: JSON.stringify(payload) });
+export const deleteItem = (id) =>
+  request(`/items/${id}`, { method: 'DELETE' });
+
+// Auth
+export const registerUser = (payload) =>
+  request('/auth/register', { method: 'POST', body: JSON.stringify(payload) });
+export const loginUser = (payload) =>
+  request('/auth/login', { method: 'POST', body: JSON.stringify(payload) });
+export const staffLogin = (pin) =>
+  request('/auth/staff-login', { method: 'POST', body: JSON.stringify({ pin }) });
+
+// Payments & Notifications
+export const createPaymentOrder = (payload) =>
+  request('/payments/create-order', { method: 'POST', body: JSON.stringify(payload) });
+export const verifyPayment = (payload) =>
+  request('/payments/verify', { method: 'POST', body: JSON.stringify(payload) });
+export const sendQrNotification = (payload) =>
+  request('/notifications/send-qr', { method: 'POST', body: JSON.stringify(payload) });

@@ -5,7 +5,15 @@ import MenuOrder from './components/MenuOrder';
 import QrPass from './components/QrPass';
 import StaffDashboard from './components/StaffDashboard';
 import PaymentModal from './components/PaymentModal';
-import { checkHealth, fetchItems, createItem } from './api';
+import AuthModal from './components/AuthModal';
+import {
+  checkHealth,
+  fetchItems,
+  createItem,
+  createPaymentOrder,
+  verifyPayment,
+  sendQrNotification,
+} from './api';
 
 export default function App() {
   const [mode, setMode] = useState('customer');
@@ -27,6 +35,9 @@ export default function App() {
   const [activeBookingCode, setActiveBookingCode] = useState(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [backendConnected, setBackendConnected] = useState(false);
+  const [user, setUser] = useState(null);
+  const [staffUnlocked, setStaffUnlocked] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -109,7 +120,7 @@ export default function App() {
     const code = 'BS-' + Math.floor(1000 + Math.random() * 9000);
     const newBooking = {
       code,
-      customer: 'You (Guest)',
+      customer: user?.name || 'You (Guest)',
       tableId: selectedTableId,
       slot: slotObj.label,
       duration,
@@ -135,9 +146,28 @@ export default function App() {
       table_number: selectedTableId || 'T1',
       status: prepMode === 'exact_time' ? 'queued' : 'confirmed',
       amount: paymentInfo?.amount || 0,
-    }).catch(() => {
-      // Keep UI responsive even if backend is offline
-    });
+      user_email: user?.email || paymentInfo?.email || '',
+    }).catch(() => {});
+
+    createPaymentOrder({
+      amount: paymentInfo?.amount || 0,
+      gateway: paymentInfo?.gateway || 'razorpay',
+    })
+      .then((ord) =>
+        verifyPayment({
+          orderId: ord.orderId,
+          gateway: paymentInfo?.gateway || 'razorpay',
+          amount: paymentInfo?.amount || 0,
+        })
+      )
+      .catch(() => {});
+
+    sendQrNotification({
+      bookingCode: code,
+      email: paymentInfo?.email || user?.email || '',
+      phone: paymentInfo?.phone || '',
+      tableId: selectedTableId || 'T1',
+    }).catch(() => {});
   };
 
   const handleTriggerOnMyWay = (code) => {
@@ -212,12 +242,24 @@ export default function App() {
               type="button"
               className={`mode-btn ${mode === 'staff' ? 'active' : ''}`}
               onClick={() => {
+                if (!staffUnlocked) {
+                  setAuthModalTab('staff');
+                  return;
+                }
                 setMode('staff');
                 setStaffAlert(false);
               }}
             >
-              Staff &amp; Kitchen
+              {staffUnlocked ? 'Staff & Kitchen' : '🔒 Staff & Kitchen'}
               {staffAlert && <span className="badge-dot" />}
+            </button>
+            <button
+              type="button"
+              className="mode-btn"
+              onClick={() => (user ? setUser(null) : setAuthModalTab('customer'))}
+              title={user ? 'Click to sign out' : 'Sign in or create account'}
+            >
+              {user ? `👤 ${user.name} (Sign Out)` : 'Sign In'}
             </button>
           </nav>
         </div>
@@ -403,6 +445,19 @@ export default function App() {
             onUpdateKitchen={handleUpdateKitchen}
           />
         </main>
+      )}
+
+      {authModalTab && (
+        <AuthModal
+          initialTab={authModalTab}
+          onClose={() => setAuthModalTab(null)}
+          onCustomerSuccess={(u) => setUser(u)}
+          onStaffSuccess={() => {
+            setStaffUnlocked(true);
+            setMode('staff');
+            setStaffAlert(false);
+          }}
+        />
       )}
     </>
   );

@@ -7,7 +7,7 @@ const db = new Database(dbPath);
 // Enable WAL mode for better concurrency
 db.pragma('journal_mode = WAL');
 
-// Create initial table tailored to BrewSeat cafe bookings/items
+// Create initial tables tailored to BrewSeat cafe bookings/items
 db.exec(`
   CREATE TABLE IF NOT EXISTS items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -15,11 +15,32 @@ db.exec(`
     table_number TEXT DEFAULT 'T1',
     status TEXT DEFAULT 'confirmed',
     amount REAL DEFAULT 0,
+    user_email TEXT DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  )
+  );
+
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT DEFAULT 'customer',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id TEXT NOT NULL,
+    txn_id TEXT,
+    gateway TEXT NOT NULL,
+    amount REAL NOT NULL,
+    status TEXT DEFAULT 'created',
+    mode TEXT DEFAULT 'sandbox',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
-// Seed 2 sample rows if the table is empty
+// Seed 2 sample rows if the items table is empty
 const rowCount = db.prepare('SELECT COUNT(*) AS count FROM items').get().count;
 if (rowCount === 0) {
   const insert = db.prepare(
