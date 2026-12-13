@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -169,24 +170,60 @@ app.post('/api/payments/verify', (req, res) => {
 });
 
 // ==================== NOTIFICATIONS ====================
-app.post('/api/notifications/send-qr', (req, res) => {
+app.post('/api/notifications/send-qr', async (req, res) => {
   const { bookingCode, email, phone, tableId } = req.body || {};
   if (!bookingCode) {
     return res.status(400).json({ error: 'bookingCode is required' });
   }
 
-  const hasEmailProvider = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
-  const hasSmsProvider = Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
+  const hasEmailProvider = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  const hasSmsProvider = Boolean(
+    process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_PHONE_NUMBER
+  );
 
-  res.json({
-    sent: true,
-    bookingCode,
-    tableId,
-    channels: {
-      email: email ? { to: email, mode: hasEmailProvider ? 'live' : 'sandbox' } : null,
-      sms: phone ? { to: phone, mode: hasSmsProvider ? 'live' : 'sandbox' } : null,
-    },
-  });
+  const channels = { email: null, sms: null };
+
+  try {
+    if (email) {
+      if (hasEmailProvider) {
+        const nodemailer = require('nodemailer');
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST,
+          port: Number(process.env.SMTP_PORT) || 587,
+          secure: Number(process.env.SMTP_PORT) === 465,
+          auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+        });
+        await transporter.sendMail({
+          from: process.env.SMTP_USER,
+          to: email,
+          subject: `BrewSeat QR Pass — ${bookingCode}`,
+          text: `Your BrewSeat table (${tableId || 'T1'}) is confirmed! Booking Code: ${bookingCode}. Show this code at the cafe.`,
+        });
+        channels.email = { to: email, mode: 'live' };
+      } else {
+        channels.email = { to: email, mode: 'sandbox' };
+      }
+    }
+
+    if (phone) {
+      if (hasSmsProvider) {
+        const twilio = require('twilio');
+        const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+        await client.messages.create({
+          body: `BrewSeat Confirmed! Table: ${tableId || 'T1'}, Code: ${bookingCode}`,
+          from: process.env.TWILIO_PHONE_NUMBER,
+          to: phone,
+        });
+        channels.sms = { to: phone, mode: 'live' };
+      } else {
+        channels.sms = { to: phone, mode: 'sandbox' };
+      }
+    }
+
+    res.json({ sent: true, bookingCode, tableId, channels });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.listen(PORT, () => {
